@@ -575,7 +575,6 @@ const Community = ({ theme, toggleTheme }: CommunityProps) => {
                 chat={selectedChat}
                 onToggleFavorite={() => handleToggleFavorite(selectedChat.id)}
                 onOpenInfo={() => setShowGroupInfo(true)}
-                onSendMessage={handleSendMessage}
               />
             ) : (
               <div className="flex items-center justify-center w-full text-muted-foreground">
