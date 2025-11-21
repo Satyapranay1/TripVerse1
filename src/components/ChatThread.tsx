@@ -25,26 +25,28 @@ interface ChatThreadProps {
   chat: Chat;
   onToggleFavorite: () => void;
   onOpenInfo: () => void;
-  onSendMessage?: (chatId: string, message: string) => void;
 }
 
 const API_BASE = "https://travel2-x2et.onrender.com/api";
 
-const ChatThread = ({ chat, onToggleFavorite, onOpenInfo, onSendMessage }: ChatThreadProps) => {
+const ChatThread = ({ chat, onToggleFavorite, onOpenInfo }: ChatThreadProps) => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const token = localStorage.getItem("token");
 
+  // Auto scroll
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
+  // Fetch messages on chat change
   useEffect(() => {
     const fetchMessages = async () => {
       if (!chat?.id || !token) return;
       setLoading(true);
+
       try {
         const res = await axios.get(`${API_BASE}/messages/${chat.id}`, {
           headers: { Authorization: `Bearer ${token}` },
@@ -71,32 +73,19 @@ const ChatThread = ({ chat, onToggleFavorite, onOpenInfo, onSendMessage }: ChatT
     fetchMessages();
   }, [chat.id, token]);
 
+  // SEND message — only send to backend
   const handleSend = async () => {
     if (!message.trim()) return;
 
     try {
-      const res = await axios.post(
+      await axios.post(
         `${API_BASE}/messages`,
         { conversationId: chat.id, content: message },
         { headers: { Authorization: `Bearer ${token}` } }
       );
 
-      const sent = res.data.data;
-      const newMessage: Message = {
-        id: sent.id.toString(),
-        sender: "You",
-        content: sent.content,
-        timestamp: new Date().toLocaleTimeString([], {
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
-        isOwn: true,
-      };
-
-      setMessages((prev) => [...prev, newMessage]);
+      // Clear input only — WebSocket will update UI
       setMessage("");
-
-      onSendMessage?.(chat.id, message);
     } catch {}
   };
 
@@ -106,13 +95,16 @@ const ChatThread = ({ chat, onToggleFavorite, onOpenInfo, onSendMessage }: ChatT
 
   return (
     <div className="flex flex-col h-full bg-background">
-      <div className="flex items-center justify-between p-4 border-b flex-shrink-0 bg-card">
+      
+      {/* Header */}
+      <div className="flex items-center justify-between p-4 border-b bg-card">
         <div className="flex items-center gap-3">
           <Avatar>
             <AvatarFallback className="bg-gradient-primary text-primary-foreground font-semibold">
               {chat.name.charAt(0).toUpperCase()}
             </AvatarFallback>
           </Avatar>
+
           <div>
             <h3 className="font-semibold">{chat.name}</h3>
             {chat.isGroup && (
@@ -144,14 +136,15 @@ const ChatThread = ({ chat, onToggleFavorite, onOpenInfo, onSendMessage }: ChatT
         </div>
       </div>
 
+      {/* Messages */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-muted/10 no-scrollbar">
         {loading ? (
-          <div className="flex justify-center items-center h-full text-muted-foreground text-sm">
+          <div className="flex justify-center items-center h-full">
             <Loader2 className="w-4 h-4 mr-2 animate-spin" />
             Loading messages...
           </div>
         ) : messages.length === 0 ? (
-          <div className="flex justify-center items-center h-full text-muted-foreground text-sm">
+          <div className="flex justify-center items-center h-full text-muted-foreground">
             No messages yet. Start the conversation 👋
           </div>
         ) : (
@@ -165,7 +158,7 @@ const ChatThread = ({ chat, onToggleFavorite, onOpenInfo, onSendMessage }: ChatT
             >
               {!msg.isOwn && (
                 <Avatar className="w-8 h-8">
-                  <AvatarFallback className="bg-secondary text-foreground text-xs">
+                  <AvatarFallback className="bg-secondary text-xs">
                     {msg.sender.charAt(0).toUpperCase()}
                   </AvatarFallback>
                 </Avatar>
@@ -192,7 +185,7 @@ const ChatThread = ({ chat, onToggleFavorite, onOpenInfo, onSendMessage }: ChatT
 
               {msg.isOwn && (
                 <Avatar className="w-8 h-8">
-                  <AvatarFallback className="bg-primary/20 text-primary font-semibold text-xs">
+                  <AvatarFallback className="bg-primary/20 text-primary text-xs">
                     You
                   </AvatarFallback>
                 </Avatar>
@@ -200,10 +193,12 @@ const ChatThread = ({ chat, onToggleFavorite, onOpenInfo, onSendMessage }: ChatT
             </div>
           ))
         )}
+
         <div ref={messagesEndRef} />
       </div>
 
-      <div className="p-4 border-t flex items-center gap-2 flex-shrink-0 bg-card">
+      {/* Input */}
+      <div className="p-4 border-t flex items-center gap-2 bg-card">
         <Input
           value={message}
           onChange={(e) => setMessage(e.target.value)}
